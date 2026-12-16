@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f1e8">
+  <meta name="description" content="Масштаб — сравните покупательную способность и своё место в распределении доходов по странам на данных World Bank PIP.">
+  <title>Масштаб — доход в контексте мира</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="top page-width"><a class="wordmark" href="#top" aria-label="Масштаб — на главную"><span class="mark">М</span>МАСШТАБ</a><span class="top-note">ДОХОД В КОНТЕКСТЕ МИРА</span><a class="source-link" href="https://github.com/Sokrovsky/sokrovsky-portfolio/tree/main/masshtab" target="_blank" rel="noreferrer">КАК ЭТО СДЕЛАНО <span>↗</span></a></header>
+  <main id="top" class="page-width">
+    <section class="hero">
+      <div class="hero-copy"><p class="eyebrow"><i></i> НЕ РЕЙТИНГ ЖИЗНИ. ОДНА ПОНЯТНАЯ МЕТРИКА.</p><h1>Твой доход.<br><em>Другой масштаб.</em></h1><p class="hero-lede">Посмотри, как один и тот же бюджет соотносится с распределением доходов в твоей стране, в мире и в другой стране — с поправкой на покупательную способность.</p><a class="scroll-cue" href="#calculator">СРАВНИТЬ СВОИ ДАННЫЕ <span>↓</span></a></div>
+      <div class="hero-art" aria-label="Схема сравнения одного бюджета в разных странах"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="hero-coordinate">55°45′N<br>37°37′E</div><div class="axis-label axis-left">ОДИН БЮДЖЕТ</div><div class="axis-label axis-right">РАЗНОЕ РАСПРЕДЕЛЕНИЕ</div><div class="dot dot-main"></div><div class="dot dot-one"></div><div class="dot dot-two"></div><div class="dot dot-three"></div><div class="hero-stats"><span>143</span><small>СТРАНЫ<br>В СРАВНЕНИИ</small></div><div class="hero-annotation">ПОКУПАТЕЛЬНАЯ<br>СПОСОБНОСТЬ ≠ КУРС ВАЛЮТЫ</div></div>
+    </section>
+
+    <section class="calculator" id="calculator" aria-labelledby="calc-title">
+      <div class="section-head"><div><p class="eyebrow">01 / ТВОЯ ТОЧКА</p><h2 id="calc-title">Начни со своих цифр</h2></div><p>Достаточно страны и общего месячного дохода домохозяйства. Расчёт выполняется прямо в браузере.</p></div>
+      <form id="compare-form" class="form-grid">
+        <label class="field"><span>Страна проживания</span><select id="home-country" required><option value="">Загружаем страны…</option></select></label>
+        <label class="field"><span>Доход домохозяйства в месяц</span><div class="money-field"><input id="monthly-income" type="number" min="1" step="any" inputmode="decimal" placeholder="Например, 180 000" required><b id="currency-code">—</b></div></label>
+        <label class="field field-small"><span>Людей на этот доход</span><input id="household-size" type="number" min="1" max="20" step="1" value="1" required></label>
+        <button class="submit-button" type="submit">СОПОСТАВИТЬ <span>↗</span></button>
+      </form>
+      <p class="form-footnote">Укажи доход после налогов, который доступен всему домохозяйству. Если вводить личный доход — оставь размер домохозяйства равным 1.</p>
+      <div id="status" class="status" role="status" aria-live="polite">Подготавливаем распределения доходов…</div>
+    </section>
+
+    <section id="results" class="results" hidden aria-live="polite">
+      <div class="section-head result-title"><div><p class="eyebrow">02 / ТВОЁ МЕСТО</p><h2>Одна сумма — три контекста</h2></div><span class="estimate-tag">ОЦЕНКА ПО ДАННЫМ О РАСПРЕДЕЛЕНИИ</span></div>
+      <div class="rank-grid">
+        <article class="rank-card rank-home"><div class="rank-label"><span>ТВОЯ СТРАНА</span><span id="home-flag" class="country-code">—</span></div><h3 id="home-name">—</h3><div class="percentile"><strong id="home-rank">—</strong><span>населения имеют<br>доход ниже твоего</span></div><div class="meter"><i id="home-meter"></i></div><p id="home-detail" class="rank-detail"></p></article>
+        <article class="rank-card rank-world"><div class="rank-label"><span>В МИРЕ</span><span class="world-symbol">◎</span></div><h3 id="world-name">Глобальное распределение</h3><div class="percentile"><strong id="world-rank">—</strong><span>населения имеют<br>доход ниже твоего</span></div><div class="meter"><i id="world-meter"></i></div><p id="world-detail" class="rank-detail"></p></article>
+      </div>
+      <div class="chart-card"><div class="chart-heading"><div><p class="eyebrow">РАСПРЕДЕЛЕНИЕ</p><h3>Где находится твой уровень</h3></div><span id="chart-budget" class="chart-budget">—</span></div><div id="distribution-chart" class="distribution-chart" role="img" aria-label="График распределения доходов"></div><div class="chart-legend"><span><i class="legend-home"></i> Твоя страна</span><span><i class="legend-world"></i> Мир</span><span><i class="legend-point"></i> Твоя оценка</span></div><p class="chart-note">Схематичное сравнение процентильных распределений. Крайние 1% сглажены; график показывает положение, а не точность до доллара.</p></div>
+
+      <section class="destination" aria-labelledby="destination-title"><div class="destination-copy"><p class="eyebrow">03 / ДРУГОЙ МАСШТАБ</p><h2 id="destination-title">А если жить в другой стране?</h2><p>Оставляем тот же реальный уровень дохода с поправкой на цены и смотрим, в какой части местного распределения он оказался бы.</p></div><div class="destination-control"><label class="field"><span>Страна для сравнения</span><select id="target-country"></select></label><div class="destination-result"><div><span class="small-label">ТВОЙ ДОХОД ВЫШЕ, ЧЕМ У</span><strong id="target-rank">—</strong></div><p id="target-summary">Выбери страну, чтобы сравнить.</p></div><div class="equivalent"><span>ПРИМЕРНЫЙ МЕСЯЧНЫЙ ЭКВИВАЛЕНТ НА ДОМОХОЗЯЙСТВО</span><strong id="target-equivalent">—</strong><small>Сумма с сопоставимой покупательной способностью, не обменный курс.</small></div></div></section>
+      <p class="share-row"><button id="copy-result" class="copy-button" type="button">СКОПИРОВАТЬ КАРТОЧКУ РЕЗУЛЬТАТА <span>↗</span></button><span id="copy-status" role="status"></span></p>
+    </section>
+
+    <section class="limits"><div class="limit-number">04</div><div><p class="eyebrow">ЧТО ЭТО ЗНАЧИТ — И ЧЕГО НЕ ЗНАЧИТ</p><h2>Доход — не вся жизнь.</h2><p>Это оценка положения дохода на человека внутри статистического распределения, а не оценка счастья, благополучия или качества жизни. В некоторых странах исходные обследования измеряют потребление, в других — доход; годы обследований различаются. Поэтому результат приблизительный и лучше подходит для масштаба, а не для точного рейтинга людей.</p><p class="privacy-note"><span>↗</span> Никакие введённые значения не отправляются на сервер и не сохраняются сайтом.</p></div></section>
+    <footer class="footer"><div><a class="wordmark" href="#top"><span class="mark">М</span>МАСШТАБ</a><p>Сравнение с контекстом, а не оценка человека.</p></div><div class="footer-meta"><span>THE PERSPECTIVE MACHINE · WORLD BANK PIP</span><a href="https://theperspectivemachine.com/methodology/" target="_blank" rel="noreferrer">Методология и ограничения ↗</a><a href="https://datacatalog.worldbank.org/search/dataset/0063646/poverty-and-inequality-platform-pip-percentiles" target="_blank" rel="noreferrer">World Bank PIP ↗</a><span>ДАННЫЕ: CC BY 4.0 · СРЕЗ 2026</span></div></footer>
+  </main>
+</body>
+</html>
+
