@@ -1,139 +1,50 @@
-const DATA_URL = './data/income.json';
-const DAYS_PER_MONTH = 30.4375;
-const RU_NAMES = {AGO:'Ангола',ALB:'Албания',ARE:'ОАЭ',ARG:'Аргентина',ARM:'Армения',AUS:'Австралия',AUT:'Австрия',AZE:'Азербайджан',BDI:'Бурунди',BEL:'Бельгия',BEN:'Бенин',BFA:'Буркина-Фасо',BGD:'Бангладеш',BGR:'Болгария',BIH:'Босния и Герцеговина',BLR:'Беларусь',BOL:'Боливия',BRA:'Бразилия',BTN:'Бутан',BWA:'Ботсвана',CAF:'ЦАР',CAN:'Канада',CHE:'Швейцария',CHL:'Чили',CHN:'Китай',CIV:'Кот-д’Ивуар',CMR:'Камерун',COD:'ДР Конго',COG:'Республика Конго',COL:'Колумбия',CRI:'Коста-Рика',CYP:'Кипр',CZE:'Чехия',DEU:'Германия',DNK:'Дания',DOM:'Доминиканская Республика',DZA:'Алжир',ECU:'Эквадор',EGY:'Египет',ESP:'Испания',EST:'Эстония',ETH:'Эфиопия',FIN:'Финляндия',FJI:'Фиджи',FRA:'Франция',GAB:'Габон',GBR:'Великобритания',GEO:'Грузия',GHA:'Гана',GIN:'Гвинея',GMB:'Гамбия',GNB:'Гвинея-Бисау',GRC:'Греция',GTM:'Гватемала',HND:'Гондурас',HRV:'Хорватия',HTI:'Гаити',HUN:'Венгрия',IDN:'Индонезия',IND:'Индия',IRL:'Ирландия',IRN:'Иран',IRQ:'Ирак',ISL:'Исландия',ISR:'Израиль',ITA:'Италия',JAM:'Ямайка',JOR:'Иордания',JPN:'Япония',KAZ:'Казахстан',KEN:'Кения',KGZ:'Кыргызстан',KOR:'Южная Корея',LAO:'Лаос',LBN:'Ливан',LBR:'Либерия',LKA:'Шри-Ланка',LSO:'Лесото',LTU:'Литва',LUX:'Люксембург',LVA:'Латвия',MAR:'Марокко',MDA:'Молдова',MDG:'Мадагаскар',MEX:'Мексика',MKD:'Северная Македония',MLI:'Мали',MLT:'Мальта',MMR:'Мьянма',MNE:'Черногория',MNG:'Монголия',MOZ:'Мозамбик',MRT:'Мавритания',MUS:'Маврикий',MWI:'Малави',MYS:'Малайзия',NAM:'Намибия',NER:'Нигер',NGA:'Нигерия',NIC:'Никарагуа',NLD:'Нидерланды',NOR:'Норвегия',NPL:'Непал',PAK:'Пакистан',PAN:'Панама',PER:'Перу',PHL:'Филиппины',PNG:'Папуа — Новая Гвинея',POL:'Польша',PRT:'Португалия',PRY:'Парагвай',PSE:'Палестина',QAT:'Катар',ROU:'Румыния',RUS:'Россия',RWA:'Руанда',SDN:'Судан',SEN:'Сенегал',SLE:'Сьерра-Леоне',SLV:'Сальвадор',SRB:'Сербия',SSD:'Южный Судан',SVK:'Словакия',SVN:'Словения',SWE:'Швеция',SWZ:'Эсватини',TCD:'Чад',TGO:'Того',THA:'Таиланд',TJK:'Таджикистан',TKM:'Туркменистан',TLS:'Восточный Тимор',TUN:'Тунис',TUR:'Турция',TZA:'Танзания',UGA:'Уганда',UKR:'Украина',URY:'Уругвай',USA:'США',UZB:'Узбекистан',VNM:'Вьетнам',ZAF:'ЮАР',ZMB:'Замбия'};
-const $ = (selector) => document.querySelector(selector);
-const form = $('#compare-form');
-const status = $('#status');
-let dataset;
-let current = null;
-
-function nameOf(country) { return RU_NAMES[country.iso3] || country.name; }
-function optionLabel(country) { return `${nameOf(country)} · ${country.iso3}`; }
-function roundRank(rank) { return Math.min(99, Math.max(1, Math.round(rank))); }
-function interpolateRank(curve, value) {
-  if (!Array.isArray(curve) || !curve.length || !(value > 0)) return null;
-  if (value <= curve[0]) return 0.5;
-  const last = curve.length - 1;
-  if (value >= curve[last]) return 99.5;
-  let lo = 0, hi = last;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (curve[mid] <= value) lo = mid; else hi = mid;
-  }
-  const a = curve[lo], b = curve[hi];
-  const t = (b > a && a > 0) ? (Math.log(value) - Math.log(a)) / (Math.log(b) - Math.log(a)) : 0;
-  return ((lo + t) / last) * 100;
-}
-function ordinal(rank) { return `примерно ${roundRank(rank)}-й процентиль`; }
-function welfareLabel(country) { return country.welfare === 'income' ? 'доход' : 'потребление'; }
-function currencyFormatter(code, compact = false) {
-  try { return new Intl.NumberFormat('ru-RU', {style:'currency',currency:code,maximumFractionDigits:0,notation:compact?'compact':'standard'}); }
-  catch { return new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0}); }
-}
-function localEquivalent(dailyPPP, country, household) {
-  return dailyPPP * country.ppp * country.infl * DAYS_PER_MONTH * household;
-}
-function incomeDailyPPP(monthly, household, country) {
-  return monthly / household / DAYS_PER_MONTH / country.ppp / country.infl;
-}
-function setRankCard(prefix, country, rank, dailyPPP) {
-  $(`#${prefix}-name`).textContent = country ? nameOf(country) : 'Весь мир';
-  $(`#${prefix}-rank`).textContent = `${roundRank(rank)}%`;
-  $(`#${prefix}-meter`).style.width = `${roundRank(rank)}%`;
-  const equivalent = country ? currencyFormatter(country.currency,true).format(localEquivalent(dailyPPP,country,1)) : `$${dailyPPP.toFixed(1)} PPP/день`;
-  const detail = country
-    ? `Около ${equivalent} на человека в месяц · данные ${country.year}, показатель: ${welfareLabel(country)}.`
-    : `Оценка на общем мировом распределении; бюджет приведён к долларам 2021 PPP.`;
-  $(`#${prefix}-detail`).textContent = detail;
-}
-function curvePath(curve, minLog, maxLog, width, height, samples = 100) {
-  const last = curve.length - 1;
-  const points = [];
-  for (let i=0;i<samples;i++) {
-    const pct = i/(samples-1);
-    const value = curve[Math.min(last,Math.round(pct*last))];
-    const x = pct*width;
-    const y = height - ((Math.log(Math.max(value,0.01))-minLog)/(maxLog-minLog))*height;
-    points.push(`${i?'L':'M'}${x.toFixed(1)},${Math.max(0,Math.min(height,y)).toFixed(1)}`);
-  }
-  return points.join(' ');
-}
-function drawChart(home, dailyPPP, homeRank, worldRank) {
-  const all = [...home.p, ...dataset.global.q].filter(v=>v>0);
-  const minLog=Math.log(Math.min(...all)), maxLog=Math.log(Math.max(...all));
-  const w=900,h=190;
-  const homeCurve=curvePath(home.p,minLog,maxLog,w,h);
-  const worldCurve=curvePath(dataset.global.q,minLog,maxLog,w,h);
-  const yFor=value=>h-((Math.log(Math.max(value,.01))-minLog)/(maxLog-minLog))*h;
-  const xHome=homeRank/100*w, xWorld=worldRank/100*w;
-  const yHome=yFor(dailyPPP), yWorld=yFor(dailyPPP);
-  $('#distribution-chart').innerHTML=`<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${worldCurve}" fill="none" stroke="#e58b6a" stroke-width="2.5" vector-effect="non-scaling-stroke"/><path d="${homeCurve}" fill="none" stroke="#718c23" stroke-width="2.5" vector-effect="non-scaling-stroke"/><line x1="${xHome}" x2="${xHome}" y1="${yHome}" y2="${h}" stroke="#718c23" stroke-dasharray="4 5"/><circle cx="${xHome}" cy="${yHome}" r="5" fill="#17231e"/><line x1="${xWorld}" x2="${xWorld}" y1="${yWorld}" y2="${h}" stroke="#e58b6a" stroke-dasharray="4 5" opacity=".8"/><text x="12" y="17" fill="#737b70" font-size="10">ВЫШЕ ДОХОД ↑</text><text x="12" y="${h-7}" fill="#737b70" font-size="10">НИЖЕ ДОХОД</text><text x="${w-30}" y="${h-7}" fill="#737b70" font-size="10">100%</text></svg>`;
-  $('#distribution-chart').setAttribute('aria-label',`Процентильное распределение: ${nameOf(home)} около ${roundRank(homeRank)}%, мир около ${roundRank(worldRank)}%.`);
-}
-function updateDestination() {
-  if (!current) return;
-  const target=dataset.countries.find(c=>c.iso3===$('#target-country').value);
-  if (!target) return;
-  const rank=interpolateRank(target.p,current.dailyPPP);
-  const home= current.home;
-  $('#target-rank').textContent=`${roundRank(rank)}%`;
-  const topShare=Math.max(1,100-roundRank(rank));
-  $('#target-summary').textContent=`С той же покупательной способностью доход был бы выше, чем у примерно ${roundRank(rank)}% жителей: это около верхних ${topShare}% распределения. В ${nameOf(home)} исходная оценка — ${roundRank(current.homeRank)}-й процентиль. Местный показатель — ${welfareLabel(target)}, обследование ${target.year} года.`;
-  $('#target-equivalent').textContent=currencyFormatter(target.currency).format(localEquivalent(current.dailyPPP,target,current.household));
-  $('#chart-budget').textContent=`${currencyFormatter(home.currency,true).format(current.monthly)} / мес.`;
-}
-function renderResults(home, monthly, household) {
-  const dailyPPP=incomeDailyPPP(monthly,household,home);
-  const homeRank=interpolateRank(home.p,dailyPPP);
-  const worldRank=interpolateRank(dataset.global.q,dailyPPP);
-  current={home,monthly,household,dailyPPP,homeRank,worldRank};
-  $('#home-flag').textContent=home.iso3;
-  setRankCard('home',home,homeRank,dailyPPP);
-  setRankCard('world',null,worldRank,dailyPPP);
-  drawChart(home,dailyPPP,homeRank,worldRank);
-  $('#results').hidden=false;
-  updateDestination();
-  status.textContent=`Расчёт готов. Исходная оценка: ${ordinal(homeRank)} в ${nameOf(home)}.`;
-  status.classList.remove('error');
-}
-function populateCountries() {
-  const sort=(a,b)=>nameOf(a).localeCompare(nameOf(b),'ru');
-  const countries=[...dataset.countries].sort(sort);
-  for (const select of [$('#home-country'),$('#target-country')]) {
-    select.replaceChildren(...countries.map(country=>{const option=document.createElement('option');option.value=country.iso3;option.textContent=optionLabel(country);return option;}));
-  }
-  $('#home-country').value=dataset.countries.some(c=>c.iso3==='RUS')?'RUS':countries[0].iso3;
-  $('#target-country').value=dataset.countries.some(c=>c.iso3==='ZWE')?'ZWE':(dataset.countries.some(c=>c.iso3==='ZAF')?'ZAF':'USA');
-  updateCurrency();
-  status.textContent=`Данные готовы: ${dataset.countries.length} стран, глобальная кривая World Bank PIP.`;
-}
-function updateCurrency() {
-  const country=dataset?.countries.find(c=>c.iso3===$('#home-country').value);
-  if(country) $('#currency-code').textContent=country.currency;
-}
-async function copyResult() {
-  if(!current) return;
-  const target=dataset.countries.find(c=>c.iso3===$('#target-country').value);
-  const message=`Масштаб: доходное положение — около ${roundRank(current.homeRank)}-го процентиля в ${nameOf(current.home)}, ${roundRank(current.worldRank)}-го в мире и ${roundRank(interpolateRank(target.p,current.dailyPPP))}-го в ${nameOf(target)}. Оценка по данным World Bank PIP; это сравнение дохода/потребления, не качества жизни.`;
-  try { await navigator.clipboard.writeText(message); $('#copy-status').textContent='Карточка скопирована'; }
-  catch { $('#copy-status').textContent=message; }
-}
-
-$('#home-country').addEventListener('change',updateCurrency);
-$('#target-country').addEventListener('change',updateDestination);
-form.addEventListener('submit',event=>{
-  event.preventDefault();
-  const home=dataset?.countries.find(c=>c.iso3===$('#home-country').value);
-  const monthly=Number($('#monthly-income').value), household=Number($('#household-size').value);
-  if(!home||!(monthly>0)||!(household>=1)||household>20){status.textContent='Проверь страну, сумму и количество людей в домохозяйстве.';status.classList.add('error');return;}
-  try { renderResults(home,monthly,household); }
-  catch(error) { console.error(error); status.textContent='Не удалось построить результат. Обнови страницу и попробуй ещё раз.'; status.classList.add('error'); return; }
-  $('#results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
-});
-$('#copy-result').addEventListener('click',copyResult);
-fetch(DATA_URL).then(response=>{if(!response.ok)throw new Error('Не удалось загрузить локальный набор данных.');return response.json();}).then(data=>{
-  dataset=data;
-  if(!Array.isArray(data.countries)||!Array.isArray(data.global?.q))throw new Error('Структура набора данных не распознана.');
-  populateCountries();
-}).catch(error=>{status.textContent=`Не удалось подготовить расчёт: ${error.message} Открой проект через локальный веб-сервер или на GitHub Pages.`;status.classList.add('error');});
-
+const DATA_URL='./data/income.json';
+const OWID='https://ourworldindata.org/grapher/';
+const FX_URL='https://api.frankfurter.dev/v1/latest';
+const DAYS_PER_MONTH=30.4375;
+const RU={RUS:'Россия',USA:'США',GBR:'Великобритания',ZAF:'ЮАР',DEU:'Германия',FRA:'Франция',ESP:'Испания',ITA:'Италия',CAN:'Канада',AUS:'Австралия',JPN:'Япония',CHN:'Китай',IND:'Индия',BRA:'Бразилия',MEX:'Мексика',ARG:'Аргентина',KOR:'Южная Корея',TUR:'Турция',UKR:'Украина',POL:'Польша',NLD:'Нидерланды',SWE:'Швеция',CHE:'Швейцария',ETH:'Эфиопия',ZWE:'Зимбабве',AGO:'Ангола',ALB:'Албания',ARE:'ОАЭ',ARM:'Армения',AUT:'Австрия',AZE:'Азербайджан',BDI:'Бурунди',BEL:'Бельгия',BEN:'Бенин',BFA:'Буркина-Фасо',BGD:'Бангладеш',BGR:'Болгария',BIH:'Босния и Герцеговина',BLR:'Беларусь',BOL:'Боливия',BTN:'Бутан',BWA:'Ботсвана',CAF:'ЦАР',CHL:'Чили',CIV:'Кот-д’Ивуар',CMR:'Камерун',COD:'ДР Конго',COG:'Республика Конго',COL:'Колумбия',CRI:'Коста-Рика',CYP:'Кипр',CZE:'Чехия',DNK:'Дания',DOM:'Доминиканская Республика',DZA:'Алжир',ECU:'Эквадор',EGY:'Египет',EST:'Эстония',FIN:'Финляндия',FJI:'Фиджи',GAB:'Габон',GEO:'Грузия',GHA:'Гана',GIN:'Гвинея',GMB:'Гамбия',GNB:'Гвинея-Бисау',GRC:'Греция',GTM:'Гватемала',HND:'Гондурас',HRV:'Хорватия',HTI:'Гаити',HUN:'Венгрия',IDN:'Индонезия',IRL:'Ирландия',IRN:'Иран',IRQ:'Ирак',ISL:'Исландия',ISR:'Израиль',JAM:'Ямайка',JOR:'Иордания',KAZ:'Казахстан',KEN:'Кения',KGZ:'Кыргызстан',LAO:'Лаос',LBN:'Ливан',LBR:'Либерия',LKA:'Шри-Ланка',LSO:'Лесото',LTU:'Литва',LUX:'Люксембург',LVA:'Латвия',MAR:'Марокко',MDA:'Молдова',MDG:'Мадагаскар',MKD:'Северная Македония',MLI:'Мали',MLT:'Мальта',MMR:'Мьянма',MNE:'Черногория',MNG:'Монголия',MOZ:'Мозамбик',MRT:'Мавритания',MUS:'Маврикий',MWI:'Малави',MYS:'Малайзия',NAM:'Намибия',NER:'Нигер',NGA:'Нигерия',NIC:'Никарагуа',NOR:'Норвегия',NPL:'Непал',PAK:'Пакистан',PAN:'Панама',PER:'Перу',PHL:'Филиппины',PNG:'Папуа — Новая Гвинея',PRT:'Португалия',PRY:'Парагвай',PSE:'Палестина',QAT:'Катар',ROU:'Румыния',RWA:'Руанда',SDN:'Судан',SEN:'Сенегал',SLE:'Сьерра-Леоне',SLV:'Сальвадор',SRB:'Сербия',SSD:'Южный Судан',SVK:'Словакия',SVN:'Словения',SWZ:'Эсватини',TCD:'Чад',TGO:'Того',THA:'Таиланд',TJK:'Таджикистан',TKM:'Туркменистан',TLS:'Восточный Тимор',TUN:'Тунис',TZA:'Танзания',UGA:'Уганда',URY:'Уругвай',UZB:'Узбекистан',VNM:'Вьетнам',ZMB:'Замбия'};
+const $=s=>document.querySelector(s);
+fetch('./assets/brand-mark.b64').then(r=>r.text()).then(encoded=>{const src='data:image/png;base64,'+encoded.trim(),img=$('#brand-mark');if(img)img.src=src;const icon=document.createElement('link');icon.rel='icon';icon.type='image/png';icon.href=src;document.head.append(icon);}).catch(()=>{});
+const homeSelect=$('#home-country'),targetSelect=$('#target-country'),status=$('#status');
+let data=null,social=null,last=null,period='month',heightStats={male:{},female:{}},heightCache={},lifeTouched=false,socialCache={};
+function name(c){return RU[c.iso3]||c.name;}
+function rounded(n){return Math.max(1,Math.min(99,Math.round(n)));}
+function rankAt(curve,value){if(!curve?.length||!(value>0))return 1;if(value<=curve[0])return .5;if(value>=curve.at(-1))return 99.5;let lo=0,hi=curve.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(curve[mid]<=value)lo=mid;else hi=mid;}const a=curve[lo],b=curve[hi],t=a>0&&b>a?(Math.log(value)-Math.log(a))/(Math.log(b)-Math.log(a)):0;return(lo+t)/(curve.length-1)*100;}
+function pppDaily(monthly,people,country){return monthly/people/DAYS_PER_MONTH/country.ppp/country.infl;}
+function money(value,code){try{return new Intl.NumberFormat('ru-RU',{style:'currency',currency:code,maximumFractionDigits:0}).format(value);}catch{return `${Math.round(value).toLocaleString('ru-RU')} ${code}`;}}
+function equivalent(daily,country,people){return daily*country.ppp*country.infl*DAYS_PER_MONTH*people;}
+function addCountryOptions(select,countries){const fragment=document.createDocumentFragment();[...countries].sort((a,b)=>name(a).localeCompare(name(b),'ru')).forEach(c=>{const o=document.createElement('option');o.value=c.iso3;o.textContent=name(c);fragment.append(o);});select.replaceChildren(fragment);}
+function parseCsv(text){const rows=[];let row=[],cell='',quoted=false;for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&text[i+1]==='"'&&quoted){cell+='"';i++;}else if(ch==='"'){quoted=!quoted;}else if(ch===','&&!quoted){row.push(cell);cell='';}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(Boolean))rows.push(row);row=[];cell='';}else cell+=ch;}if(cell||row.length){row.push(cell);rows.push(row);}return rows;}
+function latestRows(rows,code,valueColumn){if(!rows?.length)return null;const headers=rows[0],codeIndex=headers.indexOf('code'),yearIndex=headers.indexOf('year'),valueIndex=headers.indexOf(valueColumn);if(codeIndex<0||yearIndex<0||valueIndex<0)return null;let found=null;for(const row of rows.slice(1)){if(row[codeIndex]!==code||row[valueIndex]==='')continue;const year=Number(row[yearIndex]),value=Number(row[valueIndex]);if(Number.isFinite(year)&&Number.isFinite(value)&&(!found||year>found.year))found={year,value};}return found;}
+async function fetchOwid(slug,country){const query=new URLSearchParams({country:`${country}~OWID_WRL`,csvType:'filtered',useColumnShortNames:'true'});const response=await fetch(`${OWID}${slug}.csv?${query}`);if(!response.ok)throw new Error(`OWID ${slug}: ${response.status}`);return parseCsv(await response.text());}
+async function loadSocialStats(country){if(socialCache[country]){social=socialCache[country];updateBodyCards();updateRelationship();updatePersonal();return;}social=null;updateBodyCards();updateRelationship();updatePersonal();const slugs=['employment-to-population-ratio','happiness-cantril-ladder','people-who-report-having-friends-or-relatives-they-can-count-on','share-of-women-married-or-in-a-union','mean-body-mass-index-bmi-in-adult-males','mean-body-mass-index-bmi-in-adult-women'],results=await Promise.allSettled(slugs.map(slug=>fetchOwid(slug,country))),tables=results.map(result=>result.status==='fulfilled'?result.value:null),[employment,life,support,union,bmiMale,bmiFemale]=tables,ageCols={'15-19':'percentage_married_union__agegroup_15_19__dataprocess_estimate','20-24':'percentage_married_union__agegroup_20_24__dataprocess_estimate','25-29':'percentage_married_union__agegroup_25_29__dataprocess_estimate','30-34':'percentage_married_union__agegroup_30_34__dataprocess_estimate','35-39':'percentage_married_union__agegroup_35_39__dataprocess_estimate','40-44':'percentage_married_union__agegroup_40_44__dataprocess_estimate','45-49':'percentage_married_union__agegroup_45_49__dataprocess_estimate'},next={employment:{[country]:latestRows(employment,country,'sl_emp_totl_sp_zs'),OWID_WRL:latestRows(employment,'OWID_WRL','sl_emp_totl_sp_zs')},life:{[country]:latestRows(life,country,'cantril_ladder_score'),OWID_WRL:latestRows(life,'OWID_WRL','cantril_ladder_score')},support:{[country]:latestRows(support,country,'people_who_report_having_friends_or_relatives_they_can_count_on')},unionWomen:{},bmiMale:{[country]:latestRows(bmiMale,country,'mean_bmi__kg_m2__age_standardized_estimate__sex_male__age_group_18plus__years_of_age'),OWID_WRL:latestRows(bmiMale,'OWID_WRL','mean_bmi__kg_m2__age_standardized_estimate__sex_male__age_group_18plus__years_of_age')},bmiFemale:{[country]:latestRows(bmiFemale,country,'mean_bmi__kg_m2__age_standardized_estimate__sex_female__age_group_18plus__years_of_age'),OWID_WRL:latestRows(bmiFemale,'OWID_WRL','mean_bmi__kg_m2__age_standardized_estimate__sex_female__age_group_18plus__years_of_age')}};if(union?.length){for(const code of [country,'OWID_WRL']){const header=union[0]||[],ci=header.indexOf('code'),yi=header.indexOf('year'),rows=union.slice(1).filter(r=>r[ci]===code).sort((a,b)=>Number(b[yi])-Number(a[yi]));if(rows.length){const ages={};for(const [age,col] of Object.entries(ageCols)){const vi=header.indexOf(col),row=rows.find(r=>vi>=0&&r[vi]!==''&&Number.isFinite(Number(r[vi])));if(row)ages[age]={year:Number(row[yi]),value:Number(row[vi])};}next.unionWomen[code]=ages;}}}if(country!==homeSelect.value)return;socialCache[country]=next;social=next;updateBodyCards();updateRelationship();updatePersonal();}
+function setCurrencyOptions(local){const select=$('#currency-code'),choices=[local,'USD','EUR','GBP','KZT','BYN','CNY','JPY','CAD','AUD','INR','TRY'].filter((v,i,a)=>v&&a.indexOf(v)===i);select.replaceChildren(...choices.map(code=>{const option=document.createElement('option');option.value=code;option.textContent=code;return option;}));select.value=local;}
+function updateCurrency(reset=true){const c=data?.countries.find(c=>c.iso3===homeSelect.value);if(!c)return;setCurrencyOptions(c.currency);if(reset){$('#monthly-income').value='';last=null;} }
+async function loadHeightStats(country){if(heightCache[country]){heightStats=heightCache[country];updateBodyCards();return;}const next={male:{},female:{}};await Promise.allSettled(['male','female'].map(async sex=>{const rows=await fetchOwid(`average-height-of-${sex==='male'?'men':'women'}`,country);if(!rows?.length)return;const heads=rows[0],entityIndex=heads.indexOf('entity'),codeIndex=heads.indexOf('code'),yearIndex=heads.indexOf('year'),valueIndex=heads.length-1;for(const row of rows.slice(1)){const year=Number(row[yearIndex]),code=row[codeIndex],entity=row[entityIndex],value=Number(row[valueIndex]);if(year<1896||year>1996||row[valueIndex]===''||!Number.isFinite(value))continue;const key=code===country?country:code==='OWID_WRL'||entity==='World'?'WORLD':null;if(!key)continue;next[sex][key]??={};next[sex][key][year]=value;}}));if(country!==homeSelect.value)return;heightCache[country]=next;heightStats=next;updateBodyCards();}
+async function fxRate(from,to){if(from===to)return 1;const response=await fetch(`${FX_URL}?base=${encodeURIComponent(from)}&symbols=${encodeURIComponent(to)}`);if(!response.ok)throw new Error('Для этой пары валют сейчас нет курса. Выбери валюту страны или попробуй USD/EUR.');const json=await response.json(),rate=json.rates?.[to];if(!(rate>0))throw new Error('Курс этой валюты недоступен. Выбери валюту страны.');return rate;}
+function statNumber(value,digits=0){return Number(value).toLocaleString('ru-RU',{maximumFractionDigits:digits,minimumFractionDigits:digits});}
+function ageBand(age){if(age<15||age>49)return null;const start=15+Math.floor((age-15)/5)*5;return `${start}-${start+4}`;}
+function personalStat(title,value,description,kind=''){const item=document.createElement('div');item.className='personal-stat';const head=document.createElement('div');head.className='personal-stat-head';const label=document.createElement('b');label.textContent=title;const amount=document.createElement('strong');amount.textContent=value;head.append(label,amount);const copy=document.createElement('p');copy.textContent=description;item.append(head,copy);if(kind){const track=document.createElement('div');track.className='personal-track';const fill=document.createElement('i');fill.style.width=`${Math.max(0,Math.min(100,kind))}%`;track.append(fill);item.append(track);}return item;}
+function updatePersonal(){const rows=[],work=$('#work-status').value,supportRating=$('#support-rating').value,home=data?.countries.find(c=>c.iso3===homeSelect.value),lifeValue=Number($('#life-rating').value),lifeCountry=social?.life?.[home?.iso3]?.value,lifeWorld=social?.life?.OWID_WRL?.value,employment=social?.employment?.[home?.iso3],employmentWorld=social?.employment?.OWID_WRL,support=social?.support?.[home?.iso3];
+ if(work){const v=employment?.value,world=employmentWorld?.value,context=v?`${name(home)}: ${statNumber(v,1)}% жителей 15+ заняты${employment.year?` (${employment.year})`:''}${world?`; в мире — ${statNumber(world,1)}% (${employmentWorld.year})`:'. Мировой показатель в этом срезе не опубликован.'} Это контекст для твоего ответа «${work.toLowerCase()}», а не оценка твоих шансов или статуса.`:'Для этой страны нет сопоставимой оценки занятости.';rows.push(personalStat('Работа',work,context,v));}
+ if(supportRating){let note='';if(support){const pct=statNumber(support.value,1);note=supportRating==='yes'?`${pct}% респондентов в ${name(home)} сказали, что могут рассчитывать на близких (${support.year}); мировой агрегат в этом опросе не опубликован.`:supportRating==='no'?`${pct}% респондентов в ${name(home)} ответили, что могут рассчитывать на близких (${support.year}); мировой агрегат в этом опросе не опубликован.`:`Опрос OECD спрашивал только «да/нет»: ${pct}% ответили «да» в ${name(home)} (${support.year}), а «иногда» нельзя напрямую приравнять к одной из групп.`;}else note='Для выбранной страны в этом международном опросе нет данных.';rows.push(personalStat('Поддержка близких',({yes:'Есть',sometimes:'Не всегда',no:'Нет'}[supportRating]),note,support?.value));}
+ if(lifeTouched){const diff=lifeCountry?lifeValue-lifeCountry:null;const note=lifeCountry&&lifeWorld?`Средняя оценка в ${name(home)} — ${statNumber(lifeCountry,2)}/10, в мире — ${statNumber(lifeWorld,2)}/10. Твой ответ ${diff>=0?'выше':'ниже'} среднего по стране на ${statNumber(Math.abs(diff),2)} пункта.`:lifeCountry?`Средняя оценка в ${name(home)} — ${statNumber(lifeCountry,2)}/10.`:'Для выбранной страны нет оценки в опросе.';rows.push(personalStat('Оценка своей жизни',`${lifeValue} / 10`,note));}
+  const box=$('#personal-card'),container=$('#personal-content');container.replaceChildren(...rows);box.hidden=rows.length===0;$('#personal-foot').textContent=rows.length?'Страновые значения — доли или средние ответы опросов, а не персональный диагноз и не причинное объяснение.':'Каждый ответ сопоставляется со статистикой своего показателя.';}
+function updateBodyCards(){const sex=$('#sex').value,home=data?.countries.find(c=>c.iso3===homeSelect.value),height=Number($('#height').value),weight=Number($('#weight').value),age=Number($('#age').value),cohort=Math.max(1896,Math.min(1996,2026-age)),countryMean=heightStats[sex]?.[home?.iso3]?.[cohort],worldMean=heightStats[sex]?.WORLD?.[cohort],mean=countryMean||worldMean||({male:171.3,female:159.5}[sex]);if(height>0&&mean){const delta=height-mean;$('#height-delta').textContent=`${delta>=0?'+':''}${delta.toFixed(1)} см`;$('#height-summary').textContent=countryMean?`${height} см · местное среднее`:`${height} см · среднее по миру`;$('#height-marker').style.left=`${Math.max(4,Math.min(96,50+delta*3.1))}%`;$('#height-foot').textContent=countryMean?`Среднее для поколения ${cohort} г. · OWID / NCD-RisC`:`Среднее для поколения 1996 г. · OWID / NCD-RisC`;}else{$('#height-delta').textContent='—';$('#height-summary').textContent=sex==='other'?'Укажи пол для статистики роста':'Укажи рост';}
+ if(height>0&&weight>0&&age>=18){const bmi=weight/((height/100)**2),key=sex==='female'?'bmiFemale':'bmiMale',bmiCountry=social?.[key]?.[home?.iso3]?.value,bmiWorld=social?.[key]?.OWID_WRL?.value,year=social?.[key]?.[home?.iso3]?.year||social?.[key]?.OWID_WRL?.year;$('#bmi-value').textContent=bmi.toFixed(1);$('#bmi-summary').textContent=bmiCountry?`${bmi>=bmiCountry?'+':''}${(bmi-bmiCountry).toFixed(1)} к среднему взрослых`:'Рассчитан по росту и весу';$('#bmi-marker').style.left=`${Math.max(3,Math.min(97,(bmi-15)/25*100))}%`;$('#bmi-foot').textContent=bmiCountry?`Твой BMI ${bmi.toFixed(1)} · ${name(home)}: ${bmiCountry.toFixed(1)}${bmiWorld?` · мир: ${bmiWorld.toFixed(1)}`:''} (взрослые${year?`, ${year} г.`:''})`:'Индекс массы тела — ориентир для взрослых, не диагноз.';}else{$('#bmi-value').textContent='—';$('#bmi-summary').textContent=age<18?'Расчёт показан только для взрослых':'Укажи рост и вес';}}
+function updateRelationship(){const labels={skip:'Не указано',single:'Не в отношениях',partner:'Есть партнёр',married:'В браке',separated:'Был(а) в браке / расстались'},value=$('#relationship').value,age=Number($('#age').value),band=ageBand(age),home=data?.countries.find(c=>c.iso3===homeSelect.value);$('#relation-card').hidden=value==='skip';if(value==='skip')return;const local=social?.unionWomen?.[home?.iso3]?.[band],world=social?.unionWomen?.OWID_WRL?.[band];$('#relationship-result').textContent=local?`${statNumber(local.value,0)}%`:world?`${statNumber(world.value,0)}%`:'—';$('#relationship-match').textContent=band?`людей ${band} лет в браке или союзе`:'нет возрастного среза';$('#relationship-context').hidden=!local&&!world;$('#relationship-context').textContent=local&&world?`${name(home)}: ${statNumber(local.value,1)}% · мир: ${statNumber(world.value,1)}%`:local?`${name(home)}: ${statNumber(local.value,1)}%${local.year?` · ${local.year} г.`:''}`:world?`В мире: ${statNumber(world.value,1)}%${world.year?` · ${world.year} г.`:''}`:'Для этой возрастной группы нет данных.';$('#relationship-track').style.width=`${local?.value||world?.value||0}%`;$('#relationship-foot').textContent=band?`Твой ответ: «${labels[value]}». Сопоставимая серия OWID основана на данных ООН о доле женщин в браке или союзе${local?.year?` (${local.year})`:''}; охват категорий различается по странам, поэтому это ориентир, а не оценка качества отношений.`:'Данные ООН по браку доступны для возрастов 15–49 лет; за пределами этого диапазона сравнения нет.';}
+async function submit(event){event.preventDefault();const home=data.countries.find(c=>c.iso3===homeSelect.value),target=data.countries.find(c=>c.iso3===targetSelect.value),amount=Number($('#monthly-income').value),people=Number($('#household-size').value);if(!home||!target||!(amount>0)||!(people>=1)||people>20){status.textContent='Укажи доход и проверь число людей в домохозяйстве.';status.classList.add('error');return;}const monthly=period==='year'?amount/12:amount;let converted=monthly;const inputCurrency=$('#currency-code').value;try{status.classList.remove('error');status.textContent=inputCurrency===home.currency?'Считаю показатели…':'Получаю справочный курс валют…';if(inputCurrency!==home.currency){const rate=await fxRate(inputCurrency,home.currency);converted*=rate;}const daily=pppDaily(converted,people,home);last={home,target,daily,people,inputCurrency,converted,monthly,inputAmount:amount,inputPeriod:period,homeRank:rankAt(home.p,daily),worldRank:rankAt(data.global.q,daily)};render();}catch(error){status.textContent=error.message;status.classList.add('error');}}
+function render(){if(!last)return;const {home,target,daily,people,homeRank,worldRank}=last,local=rounded(homeRank),world=rounded(worldRank),destination=rounded(rankAt(target.p,daily));$('#home-rank').textContent=`Верхние ${Math.max(1,100-local)}%`;$('#home-caption').textContent=`${name(home)} · ниже тебя ${local}% жителей`;$('#world-rank').textContent=`Верхние ${Math.max(1,100-world)}%`;$('#home-track').style.width=`${local}%`;$('#target-summary').textContent=`С тем же доходом ты был(а) бы выше ${destination}% жителей`;$('#target-equivalent').textContent=`Эквивалент: ${money(equivalent(daily,target,people),target.currency)} в месяц на дом`;$('#income-foot').textContent=`${money(last.inputAmount,last.inputCurrency)} ${last.inputPeriod==='year'?'в год':'в месяц'} · ${people} чел. в домохозяйстве`;$('#result-count').textContent='РАСЧЁТ ГОТОВ';status.textContent=last.inputCurrency===home.currency?'Расчёт готов · доход в валюте страны.':'Расчёт готов · курс для конвертации получен из Frankfurter.';updateBodyCards();updateRelationship();updatePersonal();}
+function toggle(button,content){const open=button.getAttribute('aria-expanded')==='true';button.setAttribute('aria-expanded',String(!open));content.hidden=open;}
+function clearAll(){const form=$('#compare-form');form.reset();homeSelect.value=data?.countries.some(c=>c.iso3==='RUS')?'RUS':data?.countries[0]?.iso3;targetSelect.value=data?.countries.some(c=>c.iso3==='ZAF')?'ZAF':data?.countries[0]?.iso3;period='month';document.querySelectorAll('.period-switch button').forEach(b=>b.classList.toggle('active',b.dataset.period==='month'));$('#household-size').value='1';$('#age').value='30';$('#height').value='178';$('#weight').value='75';$('#life-value').textContent='5 / 10';$('#more-fields').hidden=true;$('#more-toggle').setAttribute('aria-expanded','false');$('#method-note').hidden=true;$('#method-toggle').setAttribute('aria-expanded','false');lifeTouched=false;last=null;updateCurrency(false);$('#home-rank').textContent='—';$('#home-caption').textContent='в своей стране';$('#world-rank').textContent='—';$('#target-summary').textContent='Введи данные — сравним страну переезда';$('#target-equivalent').textContent='Выбрать страну можно ниже.';$('#income-foot').textContent='Доход на человека с учётом размера домохозяйства';$('#home-track').style.width='0';$('#result-count').textContent='ОЖИДАЕТ ДАННЫЕ';updateBodyCards();updateRelationship();updatePersonal();status.textContent='Ответы не сохраняются.';status.classList.remove('error');}
+homeSelect.addEventListener('change',()=>{updateCurrency();$('#home-rank').textContent='—';$('#home-caption').textContent='в своей стране';$('#world-rank').textContent='—';$('#target-summary').textContent='Введи данные — сравним страну переезда';$('#target-equivalent').textContent='Выбрать страну можно ниже.';$('#income-foot').textContent='Доход на человека с учётом размера домохозяйства';$('#home-track').style.width='0';$('#result-count').textContent='ОЖИДАЕТ ДАННЫЕ';updateBodyCards();updateRelationship();updatePersonal();loadSocialStats(homeSelect.value);loadHeightStats(homeSelect.value);status.textContent=`Введи доход в ${$('#currency-code').value}.`;status.classList.remove('error');});
+targetSelect.addEventListener('change',()=>{if(last){last.target=data.countries.find(c=>c.iso3===targetSelect.value);render();}});
+$('#compare-form').addEventListener('submit',submit);$('#reset-form').addEventListener('click',clearAll);
+$('#household-minus').addEventListener('click',()=>$('#household-size').value=Math.max(1,Number($('#household-size').value)-1));$('#household-plus').addEventListener('click',()=>$('#household-size').value=Math.min(20,Number($('#household-size').value)+1));
+document.querySelectorAll('.period-switch button').forEach(button=>button.addEventListener('click',()=>{period=button.dataset.period;document.querySelectorAll('.period-switch button').forEach(b=>b.classList.toggle('active',b===button));}));
+$('#more-toggle').addEventListener('click',()=>toggle($('#more-toggle'),$('#more-fields')));$('#method-toggle').addEventListener('click',()=>toggle($('#method-toggle'),$('#method-note')));
+$('#more-toggle').addEventListener('click',()=>{if($('#more-toggle').getAttribute('aria-expanded')==='true')$('#more-fields').scrollIntoView({block:'nearest',behavior:'smooth'});});
+['height','weight'].forEach(id=>$(`#${id}`).addEventListener('input',updateBodyCards));$('#age').addEventListener('input',()=>{updateBodyCards();updateRelationship();});$('#sex').addEventListener('change',updateBodyCards);$('#relationship').addEventListener('change',updateRelationship);
+$('#life-rating').addEventListener('input',()=>{lifeTouched=true;$('#life-value').textContent=`${$('#life-rating').value} / 10`;updatePersonal();});['work-status','support-rating'].forEach(id=>$(`#${id}`).addEventListener('change',updatePersonal));
+fetch(DATA_URL).then(r=>{if(!r.ok)throw new Error();return r.json();}).then(json=>{data=json;addCountryOptions(homeSelect,data.countries);addCountryOptions(targetSelect,data.countries);homeSelect.value=data.countries.some(c=>c.iso3==='RUS')?'RUS':data.countries[0].iso3;targetSelect.value=data.countries.some(c=>c.iso3==='ZAF')?'ZAF':'USA';updateCurrency(false);status.textContent=`Данные по ${data.countries.length} странам · введи доход и сравни.`;updateBodyCards();loadSocialStats(homeSelect.value);loadHeightStats(homeSelect.value);}).catch(()=>{status.textContent='Не удалось загрузить список стран. Открой проект через локальный веб-сервер.';status.classList.add('error');});
+updateRelationship();
