@@ -6,7 +6,7 @@
 
 - **Давно пора** — браузерное приложение для повторяющихся задач обслуживания. [Открыть демо](https://sokrovsky.github.io/Davno-pora/) · [исходный код](https://github.com/Sokrovsky/Davno-pora).
 - **Засиделись** — автоматизация подготовки и публикации контента в Instagram и Pinterest с проверкой человеком перед отправкой.
-- **Масштаб** — оценка позиции дохода в стране, мире и выбранной стране с поправкой на покупательную способность. [Открыть демо](https://sokrovsky.github.io/sokrovsky-portfolio/masshtab/) · [код и набор данных](https://github.com/Sokrovsky/sokrovsky-portfolio/tree/main/masshtab).
+- **Масштаб личности** — сравнение дохода, здоровья и социальных показателей с открытой статистикой страны и мира. [Открыть демо](https://sokrovsky.github.io/sokrovsky-portfolio/masshtab/) · [код и набор данных](https://github.com/Sokrovsky/sokrovsky-portfolio/tree/main/masshtab).
 
 ## Запуск локально
 
