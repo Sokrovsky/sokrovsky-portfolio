@@ -48,7 +48,7 @@
     });
 
     allCount.textContent = String(tasks.length);
-    summary.textContent = tasks.length ? (active ? `${active} ${plural(active, ['задача осталась', 'задачи осталось', 'задач осталось'])}` : 'Всё выполнено') : '';
+    summary.textContent = tasks.length ? (active ? `${active} ${plural(active, ['активная задача', 'активные задачи', 'активных задач'])}` : 'Всё выполнено') : '';
     empty.hidden = visible.length > 0;
     if (activeFilter === 'active') { emptyTitle.textContent = 'Активных задач нет'; emptyCopy.textContent = 'Можно передохнуть или добавить что-то новое.'; }
     else if (activeFilter === 'done') { emptyTitle.textContent = 'Пока ничего не выполнено'; emptyCopy.textContent = 'Отмечайте задачи галочкой — они появятся здесь.'; }
