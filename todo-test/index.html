@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f1ec">
+  <meta name="description" content="Простой список дел: сохраняйте задачи, отмечайте выполненное и возвращайтесь к важному.">
+  <title>По пунктам — список дел</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap&subset=cyrillic" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="По пунктам — главная"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>по пунктам<span class="brand-dot">.</span></span></a>
+      <span class="local-note"><span class="local-icon" aria-hidden="true">⌂</span> только у вас на устройстве</span>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> ЛИЧНЫЙ СПИСОК ДЕЛ</p>
+        <h1 id="page-title">Меньше держать<br>в голове<span class="title-period">.</span></h1>
+        <p class="subtitle">Запишите задачу — и освободите место для следующей.</p>
+      </div>
+      <div class="date-card" aria-label="Сегодня">
+        <span class="date-label">СЕГОДНЯ</span>
+        <span id="today-date" class="date-value"></span>
+        <span class="date-sun" aria-hidden="true">✳</span>
+      </div>
+    </section>
+
+    <section class="todo-panel" aria-label="Список задач">
+      <form class="add-form" id="task-form">
+        <label class="sr-only" for="task-input">Новая задача</label>
+        <span class="input-plus" aria-hidden="true">+</span>
+        <input id="task-input" name="task" type="text" maxlength="180" placeholder="Что нужно сделать?" autocomplete="off" required>
+        <button class="add-button" type="submit"><span>Добавить</span><span aria-hidden="true">↗</span></button>
+      </form>
+
+      <div class="list-toolbar">
+        <div class="filters" role="group" aria-label="Фильтр задач">
+          <button type="button" class="filter is-active" data-filter="all" aria-pressed="true">Все <span id="all-count" class="filter-count">0</span></button>
+          <button type="button" class="filter" data-filter="active" aria-pressed="false">Активные</button>
+          <button type="button" class="filter" data-filter="done" aria-pressed="false">Готово</button>
+        </div>
+        <span id="task-summary" class="task-summary" aria-live="polite"></span>
+      </div>
+
+      <ul class="task-list" id="task-list" aria-label="Ваши задачи"></ul>
+      <div class="empty-state" id="empty-state">
+        <span class="empty-art" aria-hidden="true"><span>✓</span></span>
+        <strong id="empty-title">Пока чистый лист</strong>
+        <span id="empty-copy">Добавьте первую задачу — дальше будет проще.</span>
+      </div>
+      <div class="list-footer">
+        <span><span class="footer-spark" aria-hidden="true">✳</span> Небольшой шаг — тоже движение</span>
+        <button type="button" id="clear-done" class="clear-button" hidden>Удалить выполненные</button>
+      </div>
+    </section>
+    <footer class="footnote"><span>ПО ПУНКТАМ · TO-DO</span><span>Список сохраняется в этом браузере</span></footer>
+  </main>
+  <div class="sr-only" id="announcer" role="status" aria-live="polite"></div>
+</body>
+</html>
+
